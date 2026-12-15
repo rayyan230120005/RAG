@@ -84,7 +84,7 @@ A production-grade **Retrieval-Augmented Generation (RAG)** engine built for acc
 | **Lexical** | BM25 (rank-bm25) | French stopwords, recovers vector misses |
 | **LLM** | Cerebras (llama3.1-8b) / Groq fallback | ~500ms inference, auto-failover |
 | **Auth** | Supabase (PostgreSQL + JWT) | Serverless, row-level security |
-| **Cache** | Redis + SlowAPI | Semantic cache + rate limiting |
+| **Cache** | Redis + Lua + SlowAPI | Semantic cache + atomic token bucket + request limits |
 | **Security** | Lakera Guard + regex PII mask | Injection detection, GDPR compliance |
 | **Frontend** | React + Vite + Tailwind | Static, served by FastAPI |
 | **Monitoring** | Langfuse | LLM-as-Judge, full trace → eval score |
@@ -135,6 +135,17 @@ make docker-up  # Production
 make test       # 45+ unit tests
 make index      # Force reindex
 ```
+
+### Evaluate retrieval quality (optional)
+
+Create a JSONL file with one `{"question": "...", "reference": "..."}` object per line, using questions and answers grounded in your indexed documents. Then install the optional evaluator and compare dense-only retrieval with hybrid retrieval:
+
+```bash
+pip install -r requirements-eval.txt
+python scripts/evaluate_rag.py data/eval/my_questions.jsonl
+```
+
+The script uses the configured LLM as both answer generator and RAGAS judge, reports faithfulness, context recall, and factual correctness, and saves per-question CSV scores plus a strategy comparison under `data/eval/results/`. It requires an indexed corpus and LLM credentials. Scores are meaningful only when the references match the indexed corpus.
 
 ---
 

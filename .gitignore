@@ -59,3 +59,4 @@ Schéma/
 # Sample data — download separately (see README)
 data/sample/*
 !data/sample/.gitkeep
+data/eval/results/

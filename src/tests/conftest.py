@@ -22,6 +22,8 @@ def reset_search_state():
     try:
         import asyncio
         from src.caching.semantic_cache import clear_all
+        from src.api.token_bucket import reset_local_buckets
+        reset_local_buckets()
         try:
             asyncio.run(clear_all())
         except RuntimeError:

@@ -1,0 +1,3 @@
+# Optional dependencies for the RAG quality-evaluation workflow.
+-r requirements.txt
+ragas>=0.3.0,<1.0.0

@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from src.api.auth import get_current_user, get_tenant_id, get_tenant_join_date, require_monitoring
 from src.api.limiter import limiter, scaled_limit, IS_DEGRADED
+from src.api.token_bucket import consume_token
 from src.api.blueprints.admin import admin_router
 from src.api.blueprints.media import media_router
 from src.api.blueprints.monitoring_bp import monitoring_router
@@ -246,7 +247,7 @@ async def get_user_identity(user_id: str = Depends(get_current_user)):
 
 
 @router.post("/api/ask")
-@limiter.limit(scaled_limit("2/5seconds;30/minute;500/day"))
+@limiter.limit(scaled_limit("30/minute;500/day"))
 async def ask_oracle(request: Request, body: AskBody, user_id: str = Depends(get_current_user)):
     trace_id = str(uuid.uuid4())
     req_id  = trace_id[:8]
@@ -258,6 +259,17 @@ async def ask_oracle(request: Request, body: AskBody, user_id: str = Depends(get
 
     if not user_id:
         return JSONResponse({"error": "Authentication required."}, status_code=401)
+
+    # Shared Redis Lua token bucket preserves a short burst allowance across workers.
+    allowed, retry_after = await consume_token(user_id)
+    if not allowed:
+        await track("rate_limit", detail="token_bucket:/api/ask")
+        return JSONResponse(
+            {"error": "Too many requests. Please wait.", "blocked": True,
+             "block_type": "token_bucket"},
+            status_code=429,
+            headers={"Retry-After": str(max(1, int(retry_after + 0.999)))},
+        )
 
     if body.session_id:
         owner = await get_conversation_owner(body.session_id)
